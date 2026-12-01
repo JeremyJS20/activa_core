@@ -118,29 +118,79 @@ async function main() {
     });
     const numeroAsiento = existente?.numeroAsiento ?? `DEP-${numeroPeriodo}-001`;
     const estado = estados[index];
-    const monto = new Prisma.Decimal("1000.00");
+    const detallesPeriodo = await prisma.detalleDepreciacion.findMany({
+      where: { periodoId: periodo.id },
+      include: { activo: { include: { tipoActivo: true } } },
+    });
 
-    const comun = {
-      concepto: `Depreciación ${String(mes).padStart(2, "0")}/${anio}`,
-      fechaContable,
-      totalDebito: monto,
-      totalCredito: monto,
-    };
-
-    const lineas = [
+    const mmYyyy = `${String(mes).padStart(2, "0")}/${anio}`;
+    let totalMonto = new Prisma.Decimal("1000.00");
+    let lineas: Array<{
+      cuentaContable: string;
+      tipoMovimiento: string;
+      monto: Prisma.Decimal;
+      descripcion: string;
+    }> = [
       {
         cuentaContable: cuentaGasto,
         tipoMovimiento: "DEBITO",
-        monto,
-        descripcion: `Gasto por depreciación ${String(mes).padStart(2, "0")}/${anio}`,
+        monto: totalMonto,
+        descripcion: `Gasto por depreciación ${mmYyyy}`,
       },
       {
         cuentaContable: cuentaDepreciacion,
         tipoMovimiento: "CREDITO",
-        monto,
-        descripcion: `Depreciación acumulada ${String(mes).padStart(2, "0")}/${anio}`,
+        monto: totalMonto,
+        descripcion: `Depreciación acumulada ${mmYyyy}`,
       },
     ];
+
+    if (detallesPeriodo.length > 0) {
+      const grupos = new Map<string, { gasto: string; acumulada: string; monto: Prisma.Decimal }>();
+      let acumuladoTotal = new Prisma.Decimal("0.00");
+      for (const det of detallesPeriodo) {
+        const t = det.activo.tipoActivo;
+        const g =
+          t.cuentaContableGastoDepreciacion ??
+          CUENTAS_GASTO_POR_METODO[t.metodoDepreciacion] ??
+          "6-30-01-0002";
+        const a = t.cuentaContableDepreciacion;
+        const key = `${g}|${a}`;
+        const cuota = new Prisma.Decimal(det.cuotaMensual);
+        acumuladoTotal = acumuladoTotal.add(cuota);
+        const prev = grupos.get(key);
+        if (prev) {
+          prev.monto = prev.monto.add(cuota);
+        } else {
+          grupos.set(key, { gasto: g, acumulada: a, monto: cuota });
+        }
+      }
+      if (acumuladoTotal.gt(0)) {
+        totalMonto = acumuladoTotal;
+        lineas = [];
+        for (const grupo of grupos.values()) {
+          lineas.push({
+            cuentaContable: grupo.gasto,
+            tipoMovimiento: "DEBITO",
+            monto: grupo.monto,
+            descripcion: `Gasto por depreciación ${mmYyyy}`,
+          });
+          lineas.push({
+            cuentaContable: grupo.acumulada,
+            tipoMovimiento: "CREDITO",
+            monto: grupo.monto,
+            descripcion: `Depreciación acumulada ${mmYyyy}`,
+          });
+        }
+      }
+    }
+
+    const comun = {
+      concepto: `Depreciación ${mmYyyy}`,
+      fechaContable,
+      totalDebito: totalMonto,
+      totalCredito: totalMonto,
+    };
 
     const datosEstado =
       estado === "PENDIENTE_ENVIO"

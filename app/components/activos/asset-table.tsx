@@ -378,7 +378,7 @@ export function AssetTable({
                       </p>
                       <div className="flex items-center gap-2 text-xs text-slate-400 mt-0.5">
                         {asset.marca && <span>{asset.marca}</span>}
-                        {asset.modelo && <span>? {asset.modelo}</span>}
+                        {asset.modelo && <span>· {asset.modelo}</span>}
                         {asset.numeroSerie && (
                           <span className="font-mono text-[11px] bg-slate-100 px-1.5 py-0.5 rounded text-slate-500">
                             S/N: {asset.numeroSerie}

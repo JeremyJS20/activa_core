@@ -3,6 +3,7 @@
 import {
   AlertCircle,
   Ban,
+  CalendarPlus,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -34,6 +35,7 @@ interface PeriodTableProps {
   onPageChange: (page: number) => void;
   onPageSizeChange: (size: number) => void;
   onRefresh: () => void;
+  onNewPeriod?: () => void;
   onEjecutar: (periodo: PeriodoRow) => void;
   onCerrar: (periodo: PeriodoRow) => void;
   onVerDetalle: (periodo: PeriodoRow) => void;
@@ -81,6 +83,7 @@ export function PeriodTable({
   onPageChange,
   onPageSizeChange,
   onRefresh,
+  onNewPeriod,
   onEjecutar,
   onCerrar,
   onVerDetalle,
@@ -91,7 +94,7 @@ export function PeriodTable({
 
   return (
     <div className="space-y-4">
-      {/* Encabezado del listado */}
+      {/* Header Panel */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2">
         <div>
           <div className="flex items-center gap-3">
@@ -108,6 +111,33 @@ export function PeriodTable({
         </div>
 
         <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isLoading}
+            title="Actualizar períodos"
+            aria-label="Actualizar listado de períodos"
+            className="p-2 text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50 shadow-2xs cursor-pointer"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-[#003D9B]" : ""}`} />
+          </button>
+
+          {canOperate && onNewPeriod && (
+            <button
+              type="button"
+              onClick={onNewPeriod}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#003D9B] hover:bg-[#0052CC] active:bg-[#002D62] rounded-lg transition-colors shadow-xs whitespace-nowrap cursor-pointer"
+            >
+              <CalendarPlus className="w-4 h-4" />
+              <span>Nuevo período</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <label
               htmlFor="filtro-estado-periodo"
@@ -127,17 +157,18 @@ export function PeriodTable({
               <option value="CERRADO">Cerrados</option>
             </select>
           </div>
-
-          <button
-            onClick={onRefresh}
-            disabled={isLoading}
-            title="Actualizar períodos"
-            aria-label="Actualizar listado de períodos"
-            className="p-2 text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50 shadow-2xs"
-          >
-            <RefreshCw className={`w-4 h-4 ${isLoading ? "animate-spin text-[#003D9B]" : ""}`} />
-          </button>
         </div>
+
+        {estadoFilter !== "TODOS" && (
+          <button
+            type="button"
+            onClick={() => onEstadoChange("TODOS")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors self-start sm:self-auto cursor-pointer"
+          >
+            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+            Restablecer
+          </button>
+        )}
       </div>
 
       {error && (

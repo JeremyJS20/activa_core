@@ -44,6 +44,8 @@ interface AsientosTableProps {
   onRefresh: () => void;
   onVer?: (asiento: AsientoListado) => void;
   canManage?: boolean;
+  canBatchDispatch?: boolean;
+  onBatchDispatch?: () => void;
   onAccion?: (asiento: AsientoListado, tipo: "despachar" | "reintentar") => void;
   accionEnCurso?: string | null;
 }
@@ -151,6 +153,8 @@ export function AsientosTable({
   onRefresh,
   onVer,
   canManage = false,
+  canBatchDispatch = false,
+  onBatchDispatch,
   onAccion,
   accionEnCurso = null,
 }: AsientosTableProps) {
@@ -167,7 +171,8 @@ export function AsientosTable({
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4 pb-1">
+      {/* Header Panel */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-2">
         <div>
           <div className="flex items-center gap-3">
             <h2 className="text-lg sm:text-xl font-bold tracking-tight text-slate-900 font-display">
@@ -182,7 +187,37 @@ export function AsientosTable({
           </p>
         </div>
 
-        <div className="flex items-center gap-2.5 flex-wrap">
+        <div className="flex items-center gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={onRefresh}
+            disabled={isLoading}
+            title="Actualizar asientos"
+            aria-label="Actualizar listado de asientos"
+            className="p-2 text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50 shadow-2xs cursor-pointer"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${isLoading ? "animate-spin text-[#003D9B]" : ""}`}
+              aria-hidden="true"
+            />
+          </button>
+
+          {canBatchDispatch && onBatchDispatch && (
+            <button
+              type="button"
+              onClick={onBatchDispatch}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#003D9B] hover:bg-[#0052CC] active:bg-[#002D62] rounded-lg transition-colors shadow-xs whitespace-nowrap cursor-pointer"
+            >
+              <Send className="w-4 h-4" aria-hidden="true" />
+              <span>Despachar Pendientes en Lote</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Filter Bar */}
+      <div className="bg-white p-3.5 rounded-xl border border-slate-200/90 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           <div className="flex items-center gap-1.5">
             <label
               htmlFor="filtro-estado-asiento"
@@ -221,56 +256,16 @@ export function AsientosTable({
               className="px-2.5 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#003D9B]/30 focus:border-[#003D9B] transition-colors"
             />
           </div>
-
-          <div className="flex items-center gap-1.5">
-            <label
-              htmlFor="filtro-tamano-asiento"
-              className="text-xs font-semibold text-slate-500 font-mono"
-            >
-              Tamaño:
-            </label>
-            <select
-              id="filtro-tamano-asiento"
-              value={query.pageSize}
-              onChange={(e) =>
-                onQueryChange({
-                  pageSize: Number(e.target.value) as PageSizeAsientos,
-                  page: 1,
-                })
-              }
-              className="px-2.5 py-1.5 text-xs font-medium bg-slate-50 border border-slate-200 rounded-lg text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#003D9B]/30 focus:border-[#003D9B] transition-colors cursor-pointer"
-            >
-              {PAGE_SIZES_ASIENTOS.map((size) => (
-                <option key={size} value={size}>
-                  {size} / pág.
-                </option>
-              ))}
-            </select>
-          </div>
-
-          <button
-            type="button"
-            onClick={onReset}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 text-xs font-semibold text-slate-600 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors shadow-2xs"
-          >
-            <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
-            Restablecer
-          </button>
-
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isLoading}
-            title="Actualizar asientos"
-            aria-label="Actualizar listado de asientos"
-            className="p-2 text-slate-600 hover:text-slate-900 bg-white border border-slate-200 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50 shadow-2xs"
-          >
-            <RefreshCw
-              className={`w-4 h-4 ${isLoading ? "animate-spin text-[#003D9B]" : ""}`}
-              aria-hidden="true"
-            />
-          </button>
         </div>
+
+        <button
+          type="button"
+          onClick={onReset}
+          className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-semibold text-slate-600 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors self-start sm:self-auto cursor-pointer"
+        >
+          <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+          Restablecer
+        </button>
       </div>
 
       {error && (
@@ -489,11 +484,11 @@ export function AsientosTable({
                 <span className="font-semibold text-slate-800">{endRecord}</span> de{" "}
                 <span className="font-semibold text-slate-800">{totalCount}</span> asientos
               </span>
-              <label htmlFor="page-size-asientos" className="sr-only">
+              <label htmlFor="filtro-tamano-asiento" className="sr-only">
                 Registros por página
               </label>
               <select
-                id="page-size-asientos"
+                id="filtro-tamano-asiento"
                 value={pageSize}
                 onChange={(e) =>
                   onQueryChange({

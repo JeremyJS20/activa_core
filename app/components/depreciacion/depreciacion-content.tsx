@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useSession } from "next-auth/react";
-import { AlertCircle, Calculator, CalendarPlus, CheckCircle2 } from "lucide-react";
+import { AlertCircle, Calculator, CheckCircle2 } from "lucide-react";
 import { ClosePeriodDialog } from "./close-period-dialog";
 import { DepreciationKpiCards } from "./depreciation-kpi-cards";
 import { NewPeriodDialog } from "./new-period-dialog";
@@ -162,7 +162,7 @@ export function DepreciacionContent({
         )}
 
         {/* Encabezado Institucional del Módulo */}
-        <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-4">
+        <div className="space-y-4">
           <div>
             <div className="flex items-center gap-2 text-xs font-semibold text-[#003D9B] uppercase tracking-wider font-mono mb-1">
               <Calculator className="w-4 h-4" />
@@ -176,16 +176,6 @@ export function DepreciacionContent({
               asiento contable consolidado.
             </p>
           </div>
-
-          {canOperate && (
-            <button
-              onClick={() => setIsNewOpen(true)}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#003D9B] hover:bg-[#0052CC] active:bg-[#002D62] rounded-lg transition-colors shadow-xs self-start sm:self-auto"
-            >
-              <CalendarPlus className="w-4 h-4" />
-              <span>Nuevo período</span>
-            </button>
-          )}
         </div>
 
         <DepreciationKpiCards periodo={periodoDestacado} isLoading={isLoadingKpi} />
@@ -214,6 +204,7 @@ export function DepreciacionContent({
             setPage(1);
           }}
           onRefresh={refrescarTodo}
+          onNewPeriod={() => setIsNewOpen(true)}
           onEjecutar={setRunTarget}
           onCerrar={setCloseTarget}
           onVerDetalle={setDetailTarget}
