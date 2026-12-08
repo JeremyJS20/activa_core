@@ -319,7 +319,7 @@ test.describe("Integración Contable WS — Smoke E2E", () => {
 
     await dialog.getByRole("button", { name: "Ver payload del intento" }).first().click();
     const pre = dialog.locator("pre").first();
-    await expect(pre).toContainText('"numeroAsiento"');
+    await expect(pre).toContainText(/"numeroAsiento"|"sistemaAuxiliarId"/);
     await expect(pre).toContainText(ERROR);
     await expect(dialog.getByRole("button", { name: /Copiar Payload/ })).toBeVisible();
     await page.keyboard.press("Escape");

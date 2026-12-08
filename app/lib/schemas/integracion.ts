@@ -167,6 +167,45 @@ export const WsErrorResponseSchema = z.object({
 });
 
 // ---------------------------------------------------------------------------
+// Contrato WS Público de Contabilidad (/api/v1/public/entradas-contables/lote)
+// ---------------------------------------------------------------------------
+
+export const PublicLoteMovimientoSchema = z
+  .object({
+    cuentaContableId: z.number().int().min(1).max(2_147_483_647),
+    tipoMovimiento: z.enum(["DB", "CR"]),
+    monto: z.number().min(0.01).max(999_999_999_999.99),
+    descripcion: z.string().trim().max(200).optional(),
+  })
+  .strict();
+
+export const PublicLoteRequestSchema = z
+  .object({
+    sistemaAuxiliarId: z.number().int().min(1).max(2_147_483_647),
+    descripcion: z.string().trim().min(1).max(200),
+    fechaAsiento: FechaPayloadSchema.optional(),
+    movimientos: z.array(PublicLoteMovimientoSchema).min(2).max(100),
+  })
+  .strict();
+
+export const PublicLoteSuccessResponseSchema = z.object({
+  mensaje: z.string().trim().nullable().optional(),
+  numeroAsiento: z.number().int().positive(),
+  cantidad: z.number().int().nonnegative().optional(),
+  totalDebitos: z.number().optional(),
+  totalCreditos: z.number().optional(),
+  entradas: z.array(z.unknown()).nullable().optional(),
+});
+
+export const PublicErrorResponseSchema = z.object({
+  mensaje: z.string().trim().nullable().optional(),
+  errores: z.array(z.string()).nullable().optional(),
+});
+
+export type PublicLoteRequest = z.infer<typeof PublicLoteRequestSchema>;
+export type PublicLoteSuccessResponse = z.infer<typeof PublicLoteSuccessResponseSchema>;
+
+// ---------------------------------------------------------------------------
 // Query params de la consola
 // ---------------------------------------------------------------------------
 

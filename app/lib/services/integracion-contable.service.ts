@@ -163,7 +163,7 @@ async function ejecutarDespacho(
             usuarioId: usuario.id,
             correoUsuario: usuario.correo,
             intento,
-            payload: payload as unknown as Prisma.InputJsonValue,
+            payload: (resultado.payloadEnviado ?? payload) as unknown as Prisma.InputJsonValue,
             endpoint: resultado.endpoint,
             httpStatus: resultado.httpStatus,
             respuesta: (resultado.respuesta ?? Prisma.JsonNull) as Prisma.InputJsonValue,

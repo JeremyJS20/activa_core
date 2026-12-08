@@ -57,6 +57,8 @@ function headersDe(init: RequestInit | undefined): Record<string, string> {
 beforeEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
+  vi.stubEnv("WS_CONTABILIDAD_AUTH_HEADER", "");
+  vi.stubEnv("WS_CONTABILIDAD_PROTOCOL", "");
 });
 
 afterEach(() => {
@@ -453,5 +455,130 @@ describe("dispatchAsiento — ramas adicionales", () => {
 
     expect(resultado.codigo).toBe("WS_SERVER_ERROR");
     expect(resultado.mensaje).toBe("Falla cruda del servidor");
+  });
+});
+
+describe("dispatchAsiento — protocolo público (/entradas-contables/lote)", () => {
+  const urlPublica = "https://api-contabilidad.example.net/api/v1/public/entradas-contables/lote";
+
+  it("autodetecta el protocolo por URL, traduce a LoteEntradasPublicasDto, envía X-Api-Key y parsea 201", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      respuesta(201, {
+        mensaje: "Asiento registrado correctamente",
+        numeroAsiento: 14,
+        cantidad: 2,
+        totalDebitos: 1000,
+        totalCreditos: 1000,
+        entradas: [],
+      })
+    );
+
+    const resultado = await dispatchAsiento(payload, {
+      url: urlPublica,
+      apiKey: "ws_test_key",
+      sistemaAuxiliarId: 8,
+      cuentaDebitoId: 12,
+      cuentaCreditoId: 4,
+      correlationId: "corr-public-1",
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(resultado).toMatchObject({
+      ok: true,
+      httpStatus: 201,
+      codigo: "201",
+      transaccionWsId: "WS-14",
+      resultado: "EXITOSO",
+      mensaje: "Asiento registrado correctamente",
+    });
+
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe(urlPublica);
+    expect(headersDe(init)["X-Api-Key"]).toBe("ws_test_key");
+    expect(headersDe(init)["Authorization"]).toBeUndefined();
+
+    const body = JSON.parse(String(init.body));
+    expect(body).toEqual({
+      sistemaAuxiliarId: 8,
+      descripcion: "DEP-202610-001 - Depreciación 10/2026",
+      fechaAsiento: "2026-10-31",
+      movimientos: [
+        {
+          cuentaContableId: 12,
+          tipoMovimiento: "DB",
+          monto: 1000,
+          descripcion: "Gasto por depreciación 10/2026 (6-30-01-0001)",
+        },
+        {
+          cuentaContableId: 4,
+          tipoMovimiento: "CR",
+          monto: 1000,
+          descripcion: "Depreciación acumulada 10/2026 (1-01-04-0011)",
+        },
+      ],
+    });
+    expect(resultado.payloadEnviado).toEqual(body);
+  });
+
+  it("prioriza el mapa exacto de cuentas (cuentasMap) sobre los defaults DB/CR", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      respuesta(201, { mensaje: "OK", numeroAsiento: 22, cantidad: 2, totalDebitos: 1000, totalCreditos: 1000 })
+    );
+
+    await dispatchAsiento(payload, {
+      url: urlPublica,
+      apiKey: "ws_test_key",
+      cuentasMap: { "6-30-01-0001": 31, "1-01-04-0011": 32 },
+      cuentaDebitoId: 12,
+      cuentaCreditoId: 4,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+    expect(body.movimientos[0].cuentaContableId).toBe(31);
+    expect(body.movimientos[1].cuentaContableId).toBe(32);
+  });
+
+  it("extrae mensaje y lista de errores string[] en respuestas 400/401 ErrorPublicoDto", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      respuesta(400, {
+        mensaje: "Validación fallida",
+        errores: ["La cuenta 99 no permite transacciones"],
+      })
+    );
+
+    const resultado = await dispatchAsiento(payload, {
+      url: urlPublica,
+      apiKey: "ws_test_key",
+      cuentaDebitoId: 12,
+      cuentaCreditoId: 4,
+      fetchImpl: fetchMock as unknown as typeof fetch,
+    });
+
+    expect(resultado).toMatchObject({
+      ok: false,
+      httpStatus: 400,
+      codigo: "WS_REJECTED",
+      resultado: "RECHAZADO",
+      mensaje: "Validación fallida: La cuenta 99 no permite transacciones",
+    });
+  });
+
+  it("lanza WS_CONFIG_ERROR y no llama a fetch si falta mapear cuentaContableId", async () => {
+    vi.stubEnv("WS_CONTABILIDAD_CUENTAS_MAP", "");
+    vi.stubEnv("WS_CONTABILIDAD_CUENTA_DB_ID", "");
+    vi.stubEnv("WS_CONTABILIDAD_CUENTA_CR_ID", "");
+    const fetchMock = vi.fn();
+
+    await expect(
+      dispatchAsiento(payload, {
+        url: urlPublica,
+        apiKey: "ws_test_key",
+        fetchImpl: fetchMock as unknown as typeof fetch,
+      })
+    ).rejects.toMatchObject({ code: "WS_CONFIG_ERROR" });
+
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
